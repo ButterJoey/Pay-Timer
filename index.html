@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pay Timer</title>
+<meta name="description" content="Enter your pay rate and watch your earnings add up live.">
+<meta name="theme-color" content="#12241d">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2312241d'/%3E%3Cpath d='M16 8v8l5 4' fill='none' stroke='%23ff9440' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<style>
+  :root {
+    color-scheme: dark;
+    --green: #12241d; --green-2: #1a3329; --rule: #3f5d4e; --control: #7f9788;
+    --cream: #f4ead2; --sage: #b9c7b6; --brass: #cfa95a; --brass-hi: #ecd08c; --brass-lo: #94702f;
+    --ink: #22190c; --paper: #f1e7cf; --paper-line: #cfc09b; --paper-ink: #1d3127; --paper-muted: #5c5a43;
+    --bad: #ffb49c;
+    --serif: "Hoefler Text", Baskerville, "Libre Baskerville", "Palatino Linotype", Palatino, Georgia, serif;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; color: var(--cream); font: 18px/1.5 var(--serif); font-variant-numeric: lining-nums;
+    background: var(--green) radial-gradient(90% 640px at 50% 200px, #21412f, transparent);
+  }
+  main { max-width: 900px; margin: 0 auto; padding: 36px 20px 72px; }
+  h1 { font-size: 2.1rem; font-weight: 400; line-height: 1.15; text-align: center; margin: 0 0 26px; }
+  h2 { font-size: 1.5rem; font-weight: 400; margin: 0; }
+  label { display: block; color: var(--sage); font-style: italic; font-size: 1rem; }
+  input, select, button { font: inherit; font-style: normal; color: inherit; min-height: 48px; border-radius: 3px; }
+  input, select {
+    display: block; width: 100%; margin-top: 4px; padding: 0 12px;
+    background: #0d1b15; border: 1px solid var(--control); color: var(--cream); font-size: 1.1rem;
+  }
+  button { padding: 0 22px; border: 1px solid var(--brass); background: transparent; color: var(--cream); cursor: pointer; }
+  button:hover:not(:disabled) { background: var(--green-2); }
+  button:disabled { opacity: .45; cursor: default; }
+  button.primary {
+    min-width: 140px; color: var(--ink); font-weight: 700; border-color: var(--brass-lo);
+    background: linear-gradient(var(--brass-hi), var(--brass)); box-shadow: inset 0 1px #fff6d8, 0 2px 5px #0007;
+  }
+  button.primary:hover:not(:disabled) { background: linear-gradient(#f6dfa6, #dab568); }
+  button.quiet { border-color: transparent; color: var(--sage); font-style: italic; }
+  :focus-visible { outline: 3px solid var(--brass-hi); outline-offset: 2px; }
+
+  /* Walnut case, brass bezel, dark window */
+  .case {
+    padding: 20px; border-radius: 10px; box-shadow: inset 0 1px #a8693f, inset 0 -3px 6px #0009, 0 18px 40px #0008;
+    background:
+      repeating-linear-gradient(91deg, #0000 0 5px, #1a08032b 5px 7px, #0000 7px 16px, #ffb77a0c 16px 18px),
+      linear-gradient(#6d3c22, #45220f 55%, #351809);
+  }
+  .bezel { padding: 5px; border-radius: 6px; background: linear-gradient(135deg, var(--brass-hi), var(--brass-lo) 35%, var(--brass) 60%, #76561f); box-shadow: 0 1px 4px #000a; }
+  .window { padding: 34px 24px 26px; border-radius: 3px; background: radial-gradient(80% 90% at 50% 45%, #2c150b, #0d0806); box-shadow: inset 0 4px 16px #000; }
+  .tubes { display: flex; justify-content: center; align-items: flex-end; gap: 6px; }
+  .tube {
+    position: relative; flex: 1 1 0; min-width: 0; max-width: 88px; aspect-ratio: 40 / 82;
+    border-radius: 46% 46% 9% 9% / 24% 24% 5% 5%; border: 1px solid #c9a48466;
+    background:
+      linear-gradient(90deg, #fff3 3%, #fff0 16% 80%, #fff2 95%),
+      radial-gradient(70% 50% at 50% 54%, #ff6a1a3d, #0000),
+      #170d08;
+  }
+  .tube::after { /* brass socket */
+    content: ""; position: absolute; left: 4%; right: 4%; bottom: -7px; height: 11px; border-radius: 2px;
+    background: linear-gradient(90deg, #6b4d1c, var(--brass-hi) 30%, var(--brass) 60%, #5e4316);
+  }
+  .tube.fine { flex-grow: .62; max-width: 54px; }
+  .tube svg { position: absolute; left: 9%; width: 82%; top: 17%; height: 70%; overflow: visible; }
+  .tube path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+  .cold { stroke: #b98a6a; stroke-width: .8; opacity: .13; }
+  .lit { opacity: 0; transition: opacity .09s linear; }
+  .lit.on { opacity: 1; }
+  .g1 { stroke: #ff5a14; stroke-width: 13; opacity: .13; }
+  .g2 { stroke: #ff6a1c; stroke-width: 7; opacity: .34; }
+  .g3 { stroke: #ff9440; stroke-width: 3.4; }
+  .g4 { stroke: #ffe0b0; stroke-width: 1.3; }
+  .idle .g1 { opacity: .04; } .idle .g2 { opacity: .16; } .idle .g3 { opacity: .78; } .idle .g4 { opacity: .5; }
+  .dot { flex: none; width: 8px; height: 8px; margin: 0 1px 10px; border-radius: 50%; background: #ffc185; box-shadow: 0 0 5px 2px #ff6a1c, 0 0 16px 4px #ff5a1466; }
+  .idle .dot { box-shadow: 0 0 5px 1px #ff6a1c88; background: #e58f4e; }
+  .colon { flex: none; display: grid; gap: 14px; align-self: center; }
+  .colon i { width: 5px; height: 5px; border-radius: 50%; background: #ffc185; box-shadow: 0 0 6px 2px #ff6a1c99; }
+  #elapsed { margin-top: 32px; gap: 4px; }
+  #elapsed .tube { max-width: 36px; }
+  #elapsed .tube::after { height: 7px; bottom: -4px; }
+
+  .row { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; margin-top: 26px; }
+  .row.adjust { margin-top: 6px; }
+  #msg { min-height: 1.5em; margin: 6px 0 14px; color: var(--bad); text-align: center; }
+  #msg.ok { color: var(--cream); }
+  .began { display: flex; justify-content: center; align-items: flex-end; gap: 12px; margin-top: 24px; }
+  .began input { width: 170px; }
+  .setup { display: grid; grid-template-columns: 1.2fr 1fr 1fr 1fr; gap: 14px; }
+
+  /* Engraved brass plate */
+  .rates {
+    display: grid; grid-template-columns: repeat(5, auto); margin: 28px 0 0; padding: 6px; border-radius: 4px; color: var(--ink);
+    background: linear-gradient(115deg, #d9b768, #efd797 30%, #cda654 62%, #e3c37a);
+    box-shadow: inset 0 0 0 3px #d9b768, inset 0 0 0 4px #7d5d24, 0 3px 10px #0007;
+  }
+  .rates div { padding: 12px 16px; min-width: 0; text-align: center; }
+  .rates div + div { border-left: 1px solid #7d5d2488; }
+  dt { font-style: italic; font-size: 1rem; }
+  dd { margin: 0; font-weight: 700; font-size: 1.15rem; font-variant-numeric: lining-nums tabular-nums; overflow-wrap: anywhere; }
+  .note { color: var(--sage); margin: 10px 0; font-size: 1rem; }
+  .rates + .note { text-align: center; }
+
+  /* Ledger page */
+  .log { margin-top: 48px; padding: 28px 32px 22px; background: var(--paper); color: var(--paper-ink); border-radius: 3px; box-shadow: 0 10px 28px #0007; }
+  .loghead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding-bottom: 14px; margin-bottom: 18px; border-bottom: 4px double var(--paper-ink); }
+  .log label, .log .note, .log li span, .log button.quiet { color: var(--paper-muted); }
+  .log input { background: #fbf5e4; color: var(--paper-ink); border-color: #857a56; }
+  .log input::placeholder { color: #756f58; }
+  .log button { color: var(--paper-ink); border-color: var(--paper-ink); }
+  .log button.quiet { border-color: transparent; }
+  .log button:hover:not(:disabled) { background: #e3d6b5; }
+  .log :focus-visible { outline-color: #2c6148; }
+  .log #total { color: var(--paper-ink); font-size: 1.1rem; margin: 16px 0 10px; }
+  ul { list-style: none; padding: 0; margin: 0; }
+  li { display: grid; grid-template-columns: 1fr auto auto; gap: 4px 10px; align-items: center; padding: 8px 0; border-top: 1px solid var(--paper-line); }
+  li strong { display: block; overflow-wrap: anywhere; }
+  li b { font-size: 1.1rem; font-variant-numeric: lining-nums tabular-nums; }
+
+  @media (max-width: 640px) {
+    h1 { font-size: 1.8rem; margin-bottom: 18px; }
+    main { padding: 24px 14px 48px; }
+    .case { padding: 10px; }
+    .window { padding: 26px 10px 22px; }
+    .tubes { gap: 3px; }
+    .dot { width: 5px; height: 5px; margin-bottom: 6px; }
+    .row:not(.adjust) { display: grid; grid-template-columns: 1fr 1fr; }
+    .row .primary { grid-column: 1 / -1; }
+    .setup { grid-template-columns: 1fr 1fr; }
+    .rates { grid-template-columns: 1fr 1fr; }
+    .rates div + div { border-left: 0; }
+    .rates div:nth-child(even) { border-left: 1px solid #7d5d2488; }
+    .rates div:nth-child(n+3) { border-top: 1px solid #7d5d2488; }
+    .rates div:last-child { grid-column: 1 / -1; }
+    .log { padding: 20px 16px 14px; }
+    .log button.quiet { padding: 0 6px; }
+  }
+  @media (prefers-reduced-motion: reduce) { .lit { transition: none; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Pay Timer</h1>
+
+  <section class="clock" aria-label="Timer">
+    <div class="case"><div class="bezel"><div class="window" id="window">
+      <div class="tubes" id="earned" role="img"></div>
+      <div class="tubes" id="elapsed" role="img"></div>
+    </div></div></div>
+    <div class="row">
+      <button class="primary" id="toggle">Start</button>
+      <button id="save">Save session</button>
+      <button id="clear">Clear</button>
+    </div>
+    <div class="began">
+      <label>Shift started at <input id="began" type="time"></label>
+      <button id="setBegan">Set start time</button>
+    </div>
+    <div class="row adjust">
+      <button class="quiet" id="minus">Remove 5 min</button>
+      <button class="quiet" id="plus">Add 5 min</button>
+    </div>
+    <p id="msg" role="status"></p>
+  </section>
+
+  <div class="setup">
+    <label>Pay rate <input id="rate" type="number" inputmode="decimal" min="0" step="0.01" placeholder="0.00"></label>
+    <label>Paid per
+      <select id="unit"><option value="hour">Hour</option><option value="month">Month</option><option value="year">Year</option></select>
+    </label>
+    <label>Hours per week <input id="hours" type="number" inputmode="decimal" min="1" max="168" step="0.5"></label>
+    <label>Currency
+      <select id="currency"><option>USD</option><option>EUR</option><option>GBP</option><option>CAD</option><option>AUD</option><option>KRW</option><option>JPY</option></select>
+    </label>
+  </div>
+
+  <dl class="rates">
+    <div><dt>Minute</dt><dd id="rMin"></dd></div>
+    <div><dt>Hour</dt><dd id="rHour"></dd></div>
+    <div><dt>Week</dt><dd id="rWeek"></dd></div>
+    <div><dt>Month</dt><dd id="rMonth"></dd></div>
+    <div><dt>Year</dt><dd id="rYear"></dd></div>
+  </dl>
+  <p class="note">Before taxes. Based on your hours per week, 52 weeks a year.</p>
+
+  <section class="log">
+    <div class="loghead">
+      <h2>Saved sessions</h2>
+      <button id="csv">Download CSV</button>
+    </div>
+    <label>Label for the next session <input id="label" maxlength="80" placeholder="Work, lessons, a project"></label>
+    <p class="note" id="total"></p>
+    <ul id="list"></ul>
+    <p class="note">Everything is stored only in this browser. Clearing your browser data erases it.</p>
+  </section>
+</main>
+
+<script>
+(() => {
+  const KEY = "pay-timer-v1";
+  const $ = id => document.getElementById(id);
+  const fresh = () => ({ rate: "", unit: "hour", hours: "40", currency: "USD", label: "", banked: 0, startedAt: null, shiftStart: null, adj: 0, sessions: [] });
+
+  function load() {
+    try {
+      const s = Object.assign(fresh(), JSON.parse(localStorage.getItem(KEY)));
+      // A timer begun before start times were recorded: work the start back from the time on the clock.
+      if (!s.shiftStart && (s.startedAt || s.banked)) s.shiftStart = (s.startedAt || Date.now()) - s.banked;
+      return s;
+    }
+    catch { return fresh(); }
+  }
+  let state = load();
+
+  function persist() {
+    try { localStorage.setItem(KEY, JSON.stringify(state)); }
+    catch { $("msg").textContent = "This browser is blocking storage, so nothing will be kept after you close the page."; }
+  }
+
+  // Time comes from the clock, not from counting ticks, so sleep and background tabs don't lose any.
+  const elapsedMs = () => state.banked + (state.startedAt ? Math.max(0, Date.now() - state.startedAt) : 0);
+  // Net minutes added by hand count as an earlier start; net minutes removed count as a break.
+  const began = () => state.shiftStart && state.shiftStart - Math.max(0, state.adj) * 60000;
+  const clockTime = t => new Date(t).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
+  const pad2 = n => String(n).padStart(2, "0");
+  function say(text, ok) { $("msg").textContent = text; $("msg").classList.toggle("ok", !!ok); }
+  const weekHours = () => Number(state.hours) > 0 ? Number(state.hours) : 40;
+  function hourly() {
+    const r = Math.max(0, Number(state.rate) || 0);
+    if (state.unit === "month") return r * 12 / (weekHours() * 52);
+    if (state.unit === "year") return r / (weekHours() * 52);
+    return r;
+  }
+  const formats = {};
+  const formatter = cur => formats[cur] ||= new Intl.NumberFormat("en-US", { style: "currency", currency: cur });
+  const money = (n, cur = state.currency) => formatter(cur).format(n);
+  const places = cur => formatter(cur).resolvedOptions().maximumFractionDigits;
+  function roundMoney(n, cur) { const f = 10 ** places(cur); return Math.round(n * f) / f; }
+  function hms(ms) {
+    const s = Math.floor(ms / 1000);
+    return [s / 3600, s / 60 % 60, s % 60].map(n => String(Math.floor(n)).padStart(2, "0")).join(":");
+  }
+
+  // Each numeral is a bent wire, drawn on a 40 x 64 grid.
+  const WIRE = {
+    0: "M20 6C5 6 5 58 20 58S35 6 20 6Z", 1: "M20 6V58",
+    2: "M8 19C8 2 32 2 32 19C32 33 8 43 8 58H32",
+    3: "M9 6H31L18 26C37 25 37 58 20 58C13 58 9 54 7 47",
+    4: "M26 58V6L7 42H34", 5: "M30 6H12L10 29C18 21 33 25 33 41C33 60 12 63 7 48",
+    6: "M27 6C16 16 8 30 8 42C8 63 32 63 32 42C32 25 13 24 8 40", 7: "M8 6H32L16 58",
+    8: "M20 30C6 27 8 6 20 6S34 27 20 30C3 33 5 58 20 58S37 33 20 30Z",
+    9: "M13 58C24 48 32 34 32 22C32 1 8 1 8 22C8 39 27 40 32 24",
+    USD: "M31 17C29 6 9 8 10 20C11 33 31 30 31 45C31 57 10 58 8 46M20 3V61",
+    EUR: "M33 14C21 0 10 14 10 32S21 64 33 50M5 27H25M5 37H23",
+    GBP: "M31 16C28 2 14 5 15 20C16 36 18 48 9 58H32M8 34H25",
+    JPY: "M7 6L20 30L33 6M20 30V58M10 36H30M10 45H30",
+    KRW: "M5 8L12 56L20 12L28 56L35 8M4 26H36M4 36H36"
+  };
+  WIRE.CAD = WIRE.AUD = WIRE.USD;
+  const lit = (k, on) => `<g class="lit${on ? " on" : ""}" data-k="${k}">${[1, 2, 3, 4].map(n => `<path class="g${n}" d="${WIRE[k]}"/>`).join("")}</g>`;
+  const DIGITS = "0123456789";
+  const COLD = [...DIGITS].map(d => `<path class="cold" d="${WIRE[d]}"/>`).join("");
+  const tube = (cls = "") => `<div class="tube ${cls}"><svg viewBox="0 0 40 64">${COLD}${[...DIGITS].map(d => lit(d)).join("")}</svg></div>`;
+  const symbolTube = cur => `<div class="tube"><svg viewBox="0 0 40 64">${lit(cur, true)}</svg></div>`;
+
+  // Rebuild the tubes only when their number changes; otherwise just light a different numeral.
+  function show(el, layout, build, digits) {
+    if (el.dataset.layout !== layout) { el.dataset.layout = layout; el.innerHTML = build(); el._now = []; el._digits = [...el.querySelectorAll(".tube")].filter(t => t.querySelector(".cold")); }
+    [...digits].forEach((d, i) => {
+      if (el._now[i] === d) return;
+      el._now[i] = d;
+      for (const g of el._digits[i].querySelectorAll(".lit")) g.classList.toggle("on", g.dataset.k === d);
+    });
+  }
+
+  function draw() {
+    const ms = elapsedMs(), pay = hourly() * ms / 3600000;
+    // The two small tubes are hundredths of a cent, cut rather than rounded so they never jump ahead.
+    const cur = state.currency, p = places(cur), f = 10 ** p;
+    const units = Math.floor(pay * f * 100 + 1e-6), whole = Math.floor(units / 100);
+    const main = money(whole / f), digits = String(whole).padStart(p + 1, "0"), n = digits.length - p;
+    show($("earned"), `${cur}${n}`, () => symbolTube(cur) + tube().repeat(n) + (p ? '<i class="dot"></i>' + tube().repeat(p) : "") + tube("fine").repeat(2),
+      digits + String(units % 100).padStart(2, "0"));
+    $("earned").setAttribute("aria-label", `Earned ${main}`);
+    const t = hms(ms), hh = t.length - 6;
+    show($("elapsed"), `t${hh}`, () => [hh, 2, 2].map(c => tube().repeat(c)).join('<span class="colon"><i></i><i></i></span>'), t.replace(/:/g, ""));
+    $("elapsed").setAttribute("aria-label", `Time ${t}`);
+    $("window").classList.toggle("idle", !state.startedAt);
+    document.title = ms ? `${main} · Pay Timer` : "Pay Timer";
+    const empty = ms < 1000;
+    $("save").disabled = $("clear").disabled = empty;
+    $("minus").disabled = ms < 300000;
+    $("plus").disabled = !state.shiftStart;
+  }
+
+  function render() {
+    for (const id of ["rate", "unit", "hours", "currency", "label"])
+      if (document.activeElement !== $(id) || $(id).tagName === "SELECT") $(id).value = state[id];
+    $("toggle").textContent = state.startedAt ? "Pause" : state.banked ? "Resume" : "Start";
+    if (document.activeElement !== $("began")) {
+      const b = began() && new Date(began());
+      $("began").value = b ? `${pad2(b.getHours())}:${pad2(b.getMinutes())}` : "";
+    }
+    const h = hourly(), w = h * weekHours();
+    $("rMin").textContent = money(h / 60);
+    $("rHour").textContent = money(h);
+    $("rWeek").textContent = money(w);
+    $("rMonth").textContent = money(w * 52 / 12);
+    $("rYear").textContent = money(w * 52);
+
+    const totals = {}; let time = 0;
+    $("list").replaceChildren(...state.sessions.map(s => {
+      totals[s.currency] = (totals[s.currency] || 0) + s.earned; time += s.ms;
+      const li = document.createElement("li"), info = document.createElement("div");
+      const name = document.createElement("strong"), meta = document.createElement("span");
+      const amt = document.createElement("b"), del = document.createElement("button");
+      name.textContent = s.label || "Untitled session";
+      meta.textContent = `${new Date(s.date).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}${s.start ? `, ${clockTime(s.start)}` : ""} · ${hms(s.ms)} at ${money(s.hourly, s.currency)}/hr`;
+      amt.textContent = money(s.earned, s.currency);
+      del.textContent = "Delete"; del.className = "quiet";
+      del.setAttribute("aria-label", `Delete ${name.textContent}, ${amt.textContent}`);
+      del.onclick = () => {
+        if (!confirm(`Delete "${name.textContent}" (${amt.textContent})?`)) return;
+        state.sessions = state.sessions.filter(x => x.id !== s.id); persist(); render();
+      };
+      info.append(name, meta); li.append(info, amt, del);
+      return li;
+    }));
+    $("total").textContent = state.sessions.length
+      ? `Total: ${Object.entries(totals).map(([c, n]) => money(n, c)).join(" + ")} over ${hms(time)}`
+      : "No sessions yet. Run the timer, then press Save session.";
+    $("csv").disabled = !state.sessions.length;
+    draw();
+  }
+
+  for (const id of ["rate", "unit", "hours", "currency", "label"])
+    $(id).addEventListener("input", e => { state[id] = e.target.value; say(""); persist(); render(); });
+
+  $("toggle").onclick = () => {
+    say("");
+    if (state.startedAt) { state.banked = elapsedMs(); state.startedAt = null; }
+    else {
+      if (!hourly()) { say("Enter your pay rate first."); $("rate").focus(); return; }
+      state.startedAt = Date.now();
+      state.shiftStart ||= state.startedAt;
+    }
+    persist(); render();
+  };
+  $("setBegan").onclick = () => {
+    const v = $("began").value, now = Date.now();
+    if (!v) { say("Enter the time your shift started."); $("began").focus(); return; }
+    if (!hourly()) { say("Enter your pay rate first."); $("rate").focus(); return; }
+    const [h, m] = v.split(":").map(Number), d = new Date(now);
+    d.setHours(h, m, 0, 0);
+    // A time later than now can only be an overnight shift. Past 16 hours, a typo is more likely.
+    const overnight = d > now;
+    if (overnight) d.setDate(d.getDate() - 1);
+    if (overnight && now - d > 16 * 3600000) { say("That time hasn't happened yet. Check AM or PM."); return; }
+    // Moving the start of a shift already on the clock keeps any breaks taken since.
+    const ms = state.shiftStart ? elapsedMs() + began() - d : now - d;
+    if (ms < 0) { say("That start time leaves no time worked after your breaks."); return; }
+    const first = !state.shiftStart;
+    state.banked = ms; state.shiftStart = +d; state.adj = Math.min(0, state.adj);
+    if (first || state.startedAt) state.startedAt = now;
+    persist(); render();
+    say(`Counting from ${clockTime(d)}${overnight ? " yesterday" : ""}.`, true);
+  };
+  function reset() { state.banked = 0; state.startedAt = null; state.shiftStart = null; state.adj = 0; say(""); persist(); render(); }
+  $("clear").onclick = () => {
+    if (elapsedMs() > 60000 && !confirm("Clear this timer without saving it?")) return;
+    reset();
+  };
+  $("save").onclick = () => {
+    const ms = elapsedMs(), h = hourly();
+    state.sessions.unshift({ id: Date.now(), date: began(), start: began(), label: state.label.trim(), ms, hourly: h,
+      currency: state.currency, earned: roundMoney(h * ms / 3600000, state.currency) });
+    reset();
+  };
+  function adjust(min) {
+    const ms = Math.max(0, elapsedMs() + min * 60000);
+    state.adj += min; say("");
+    state.banked = ms; if (state.startedAt) state.startedAt = Date.now();
+    persist(); render();
+  }
+  $("plus").onclick = () => adjust(5);
+  $("minus").onclick = () => adjust(-5);
+
+  $("csv").onclick = () => {
+    // A leading =, +, - or @ would run as a formula in Excel or Sheets.
+    const cell = v => { v = String(v); if (/^[=+\-@]/.test(v)) v = "'" + v; return `"${v.replace(/"/g, '""')}"`; };
+    const rows = [["Date", "Start", "Label", "Hours", "Hourly rate", "Earned", "Currency"],
+      ...state.sessions.map(s => {
+        const d = new Date(s.date), pad = pad2;
+        return [`${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`, s.start ? clockTime(s.start) : "", s.label,
+          (s.ms / 3600000).toFixed(4), s.hourly.toFixed(2), s.earned.toFixed(places(s.currency)), s.currency];
+      })];
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob(["\ufeff" + rows.map(r => r.map(cell).join(",")).join("\r\n")], { type: "text/csv" }));
+    a.download = "pay-timer-sessions.csv"; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  };
+
+  // Keep a second open tab in step instead of letting it overwrite this one.
+  addEventListener("storage", e => { if (e.key === KEY) { state = load(); render(); } });
+  setInterval(() => { if (state.startedAt) draw(); }, 100);
+  render();
+})();
+</script>
+</body>
+</html>
